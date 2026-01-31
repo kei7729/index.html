@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>令和7年度 神奈川県なぎなた連盟 出欠管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @media print { .no-print { display: none; } }
+        .checked-row { background-color: #f0fdf4; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto bg-white shadow-lg rounded-lg overflow-hidden">
+        <!-- ヘッダー -->
+        <div class="bg-indigo-700 text-white p-6">
+            <h1 class="text-2xl font-bold">令和7年度 神奈川県なぎなた連盟</h1>
+            <p class="text-indigo-100">スポーツ指導者名簿・研修会出欠確認</p>
+        </div>
+
+        <!-- ツールバー -->
+        <div class="p-4 border-b flex flex-wrap gap-4 items-center justify-between no-print">
+            <div class="flex-1 min-w-[300px]">
+                <input type="text" id="searchInput" placeholder="名前、段位、または所属で検索..." 
+                    class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div class="flex gap-2">
+                <button onclick="exportCSV()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded shadow transition">
+                    CSVで書き出し
+                </button>
+                <button onclick="resetData()" class="bg-red-100 text-red-700 hover:bg-red-200 px-4 py-2 rounded transition">
+                    データ初期化
+                </button>
+            </div>
+        </div>
+
+        <!-- 凡例/日程 -->
+        <div class="p-4 bg-indigo-50 text-sm grid grid-cols-1 md:grid-cols-4 gap-2 border-b">
+            <div><span class="font-bold">①</span> 4/5 (13:30-) 県立武道館</div>
+            <div><span class="font-bold">②</span> 5/31 (10:00-) 倉又先生</div>
+            <div><span class="font-bold">③</span> 10/4 (10:00-) 泉水先生</div>
+            <div><span class="font-bold">④</span> 3/7 (10:00-) 鈴木先生</div>
+        </div>
+
+        <!-- 名簿テーブル -->
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse" id="memberTable">
+                <thead>
+                    <tr class="bg-gray-100 text-gray-700 uppercase text-sm">
+                        <th class="p-3 border">所属</th>
+                        <th class="p-3 border">氏名</th>
+                        <th class="p-3 border">段位</th>
+                        <th class="p-3 border text-center">①</th>
+                        <th class="p-3 border text-center">②</th>
+                        <th class="p-3 border text-center">③</th>
+                        <th class="p-3 border text-center">④</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody" class="text-gray-600 text-sm">
+                    <!-- JSで動的に生成 -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // PDFデータに基づく名簿作成
+        const members = [
+            {cat: "研修会講師", name: "泉水 孝子", rank: "教士"},
+            {cat: "研修会講師", name: "野崎 房江", rank: "教士"},
+            {cat: "研修会講師", name: "倉又 明美", rank: "教士"},
+            {cat: "研修会講師", name: "鈴木 節子", rank: "教士"},
+            {cat: "研修会講師", name: "梅原 敬子", rank: "錬士"},
+            {cat: "横浜", name: "吉井 由里子", rank: "錬士"},
+            {cat: "横浜", name: "楠生 弥生", rank: "錬士"},
+            {cat: "横浜", name: "宇田川 ユキ子", rank: "五段"},
+            {cat: "横浜", name: "上田 慈", rank: "五段"},
+            {cat: "横浜", name: "古瀬 裕一", rank: "五段"},
+            {cat: "横浜", name: "松本 典子", rank: "五段"},
+            {cat: "横浜", name: "浦本 由美", rank: "五段"},
+            {cat: "横浜", name: "森田 貴子", rank: "四段"},
+            {cat: "横浜", name: "竹内 輝子", rank: "四段"},
+            {cat: "横浜", name: "奥山 民江", rank: "四段"},
+            {cat: "横浜", name: "望月 肇", rank: "四段"},
+            {cat: "横浜", name: "相川 大介", rank: "四段"},
+            {cat: "横浜", name: "桑原 ひろみ", rank: "四段"},
+            {cat: "横浜", name: "清水 美砂緒", rank: "四段"},
+            {cat: "横浜", name: "鶴田 麻里子", rank: "四段"},
+            {cat: "横浜", name: "松井 敏美", rank: "四段"},
+            {cat: "横浜", name: "笠原 真香", rank: "四段"},
+            {cat: "横浜", name: "山田 裕美", rank: "四段"},
+            {cat: "横浜", name: "権谷 泰子", rank: "四段"},
+            {cat: "横浜", name: "和田 将治", rank: "四段"},
+            {cat: "横浜", name: "岸 まり子", rank: "三段"},
+            {cat: "横浜", name: "舘谷 和子", rank: "三段"},
+            {cat: "川崎", name: "照井 明美", rank: "五段"},
+            {cat: "川崎", name: "遠藤 麻衣子", rank: "五段"},
+            {cat: "川崎", name: "吉岡 高弘", rank: "五段"},
+            {cat: "川崎", name: "小笠原 マツエ", rank: "四段"},
+            {cat: "川崎", name: "佐藤 与志乃", rank: "四段"},
+            {cat: "川崎", name: "横田 まゆみ", rank: "四段"},
+            {cat: "川崎", name: "金丸 浩美", rank: "四段"},
+            {cat: "川崎", name: "田中 美恵子", rank: "三段"},
+            {cat: "茅ヶ崎", name: "富居 和子", rank: "四段"},
+            {cat: "茅ヶ崎", name: "山田 選子", rank: "四段"},
+            {cat: "茅ヶ崎", name: "小寺 節子", rank: "四段"},
+            {cat: "平塚", name: "植田 登喜子", rank: "錬士"},
+            {cat: "平塚", name: "鈴木 保子", rank: "五段"},
+            {cat: "平塚", name: "佐藤 由美", rank: "五段"},
+            {cat: "平塚", name: "源 雅子", rank: "四段"},
+            {cat: "平塚", name: "宮下 京子", rank: "四段"},
+            {cat: "平塚", name: "前澤 薫子", rank: "四段"},
+            {cat: "平塚", name: "大野 治子", rank: "四段"},
+            {cat: "横須賀", name: "山崎 幸子", rank: "四段"},
+            {cat: "横須賀", name: "橋本 由紀子", rank: "四段"},
+            {cat: "横須賀", name: "前田 康子", rank: "三段"},
+            {cat: "横須賀", name: "高橋 陽子", rank: "三段"},
+            {cat: "鎌倉", name: "川生 まさ子", rank: "錬士"},
+            {cat: "鎌倉", name: "小野田 千恵子", rank: "四段"},
+            {cat: "鎌倉", name: "長瀬 八重子", rank: "四段"},
+            {cat: "鎌倉", name: "酒井 芙美", rank: "三段"},
+            {cat: "鎌倉", name: "小田切 由香子", rank: "三段"},
+            {cat: "厚木", name: "東 美奈子", rank: "四段"},
+            {cat: "厚木", name: "薬師寺 和子", rank: "四段"},
+            {cat: "厚木", name: "熊谷 和子", rank: "二段"}
+        ];
+
+        // データの読み込み
+        let attendanceData = JSON.parse(localStorage.getItem('naginata_attendance')) || {};
+
+        function renderTable(filter = "") {
+            const body = document.getElementById('tableBody');
+            body.innerHTML = "";
+
+            members.forEach((m, idx) => {
+                if (filter && !m.name.includes(filter) && !m.cat.includes(filter) && !m.rank.includes(filter)) return;
+
+                const rowId = `member-${idx}`;
+                const checks = attendanceData[rowId] || [false, false, false, false];
+
+                const tr = document.createElement('tr');
+                tr.className = "border-b hover:bg-gray-50 transition";
+                tr.innerHTML = `
+                    <td class="p-3 border">${m.cat}</td>
+                    <td class="p-3 border font-medium text-gray-800">${m.name}</td>
+                    <td class="p-3 border">${m.rank}</td>
+                    ${checks.map((c, i) => `
+                        <td class="p-3 border text-center">
+                            <input type="checkbox" ${c ? 'checked' : ''} 
+                                onchange="updateAttendance('${rowId}', ${i}, this.checked)"
+                                class="w-5 h-5 cursor-pointer accent-indigo-600">
+                        </td>
+                    `).join('')}
+                `;
+                body.appendChild(tr);
+            });
+        }
+
+        function updateAttendance(rowId, dateIdx, status) {
+            if (!attendanceData[rowId]) attendanceData[rowId] = [false, false, false, false];
+            attendanceData[rowId][dateIdx] = status;
+            localStorage.setItem('naginata_attendance', JSON.stringify(attendanceData));
+        }
+
+        function exportCSV() {
+            let csv = "\uFEFF所属,氏名,段位,第1回,第2回,第3回,第4回\n";
+            members.forEach((m, idx) => {
+                const checks = attendanceData[`member-${idx}`] || [false, false, false, false];
+                const row = [m.cat, m.name, m.rank, ...checks.map(c => c ? "○" : "×")];
+                csv += row.join(",") + "\n";
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute("download", "なぎなた連盟出欠表.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function resetData() {
+            if (confirm("すべての出欠データを削除しますか？")) {
+                attendanceData = {};
+                localStorage.removeItem('naginata_attendance');
+                renderTable();
+            }
+        }
+
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            renderTable(e.target.value);
+        });
+
+        // 初回描画
+        renderTable();
+    </script>
+</body>
+</html>
